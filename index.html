@@ -4908,15 +4908,48 @@ function SubjectStudentDetail({student,user,records,onBack}){
   const [progress,setProgress]=useState('');
   const [usedModel,setUsedModel]=useState('');
   const [simInfo,setSimInfo]=useState(null);
+  const [edits,setEdits]=useState({});
+  const [editingId,setEditingId]=useState(null);
+  const [draft,setDraft]=useState({unit:'',learned:''});
+  const [editSaving,setEditSaving]=useState(false);
+  const [openOrig,setOpenOrig]=useState({});
 
-  const toggle=(id)=>{const s=new Set(sel);s.has(id)?s.delete(id):s.add(id);setSel(s);};
+  const myId=String(user?.studentId||'').trim().toLowerCase();
+  const teOf=(r)=>edits[r.id]||r.teacherEdit||null;
+  const view=(r)=>{const te=teOf(r);return te?{unit:te.unit||'',learned:te.learned||'',edited:true}:{unit:r.unit||'',learned:r.learned||'',edited:false};};
+  const canEdit=(r)=>{const a=String(r.assignedTeacherId||'').trim().toLowerCase();return !a||a===myId;};
+  const editedCount=recs.filter(r=>teOf(r)).length;
+
+  const toggle=(id)=>{if(editingId)return;const s=new Set(sel);s.has(id)?s.delete(id):s.add(id);setSel(s);};
+  const startEdit=(r)=>{const v=view(r);setDraft({unit:v.unit,learned:v.learned});setEditingId(r.id);};
+  const cancelEdit=()=>{setEditingId(null);setDraft({unit:'',learned:''});};
+  const saveEdit=async(r)=>{
+    if(!draft.learned.trim())return alert('내용을 입력해주세요.');
+    setEditSaving(true);
+    try{
+      const res=await callAPI({action:'saveTeacherEdit',recordId:r.id,unit:draft.unit.trim(),learned:draft.learned.trim(),teacherName:user?.name||''});
+      if(res.success){setEdits(p=>({...p,[r.id]:res.teacherEdit}));setEditingId(null);}
+      else alert(res.message||'저장 실패');
+    }catch(e){alert('서버 오류');}
+    setEditSaving(false);
+  };
+  const resetEdit=async(r)=>{
+    if(!confirm('교사 정리 내용을 지우고 학생 원본으로 되돌릴까요?'))return;
+    setEditSaving(true);
+    try{
+      const res=await callAPI({action:'saveTeacherEdit',recordId:r.id,reset:true});
+      if(res.success){setEdits(p=>({...p,[r.id]:null}));setEditingId(null);}
+      else alert(res.message||'처리 실패');
+    }catch(e){alert('서버 오류');}
+    setEditSaving(false);
+  };
 
   const generate=async()=>{
     if(!sel.size)return;
-    setGenerating(true);setResult('');setErrMsg('');setUsedModel('');setProgress('Gemini 2.5 Flash 시도 중...');
+    setGenerating(true);setResult('');setErrMsg('');setUsedModel('');setSimInfo(null);setProgress('Gemini 2.5 Flash 시도 중...');
     const gradeNo=String(student.id||'').charAt(0);
     const byteRange=(gradeNo==='1'||gradeNo==='2')?{min:700,max:800}:{min:1300,max:1500};
-    const text=recs.filter(r=>sel.has(r.id)).map(r=>`[교과]${r.subject} 단원:${r.unit||''} 배움:${r.learned||''}`).join('\n')+`\n[BYTES:${byteRange.min}-${byteRange.max}]`;
+    const text=recs.filter(r=>sel.has(r.id)).map(r=>{const v=view(r);return `[교과]${r.subject} 단원:${v.unit} 배움:${v.learned}`;}).join('\n')+`\n[BYTES:${byteRange.min}-${byteRange.max}]`;
     try{
       const res=await callAIWithRetry(text,msg=>setProgress(msg),{teacherId:user?.studentId||'',teacherName:user?.name||'',category:'교과',studentId:student.id,subject:student.subject});
       if(res.success){setResult(adjustToByteRange(res.content||'',byteRange.min,byteRange.max));setUsedModel(res.model||'');setSimInfo(res.similarity||null);}
@@ -4929,12 +4962,13 @@ function SubjectStudentDetail({student,user,records,onBack}){
 
   const tabColor='#5c2fa0';
   const tabBg='#ede7f6';
+  const inputSt={width:'100%',boxSizing:'border-box',border:'1.5px solid #ffcc80',borderRadius:8,padding:'8px 10px',fontSize:13,color:'#1a1a2e',fontFamily:'inherit',outline:'none',background:'white'};
 
   return(<div style={{paddingBottom:20}}>
     <div style={{background:'linear-gradient(135deg,#5c2fa0,#7c3aed)',padding:'calc(env(safe-area-inset-top) + 20px) 16px 28px'}}>
       <button onClick={onBack} style={{background:'rgba(255,255,255,0.2)',border:'none',color:'white',borderRadius:20,padding:'5px 12px',fontSize:12,fontWeight:700,cursor:'pointer',marginBottom:12,display:'flex',alignItems:'center',gap:4}}><Back/> 목록</button>
       <h2 style={{fontSize:18,fontWeight:900,color:'white',margin:0}}>{student.name}</h2>
-      <p style={{fontSize:12,color:'rgba(255,255,255,0.8)',margin:'4px 0 0'}}>{student.subject} · {recs.length}건</p>
+      <p style={{fontSize:12,color:'rgba(255,255,255,0.8)',margin:'4px 0 0'}}>{student.subject} · 기록 {recs.length}건{editedCount>0?` (교사 정리 ${editedCount})`:''}</p>
     </div>
     <div style={{padding:'12px 14px'}}>
       {result&&(<div style={{background:tabBg,borderRadius:14,padding:16,marginBottom:12}}>
@@ -4958,27 +4992,64 @@ function SubjectStudentDetail({student,user,records,onBack}){
           <svg width="14" height="14" fill="none" stroke="white" viewBox="0 0 24 24" strokeWidth="2.5"><path strokeLinecap="round" strokeLinejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
         </div>
         <div>
-          <p style={{fontSize:11,color:tabColor,fontWeight:900,margin:'0 0 2px'}}>아래에서 활동내용을 먼저 선택하세요.</p>
-          <p style={{fontSize:10,color:tabColor,fontWeight:600,margin:0,opacity:0.8}}>선택 후 AI 생성 버튼을 눌러 주십시오.</p>
+          <p style={{fontSize:11,color:tabColor,fontWeight:900,margin:'0 0 2px'}}>AI 생성에 쓸 기록을 선택하세요.</p>
+          <p style={{fontSize:10,color:tabColor,fontWeight:600,margin:0,opacity:0.8}}>내용이 부실하면 수정으로 정리한 뒤 선택하면 정리된 내용으로 생성됩니다.</p>
         </div>
       </div>
 
       <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:10}}>
         <p style={{fontSize:13,fontWeight:800,color:'#1a1a2e',margin:0}}>기록 선택 ({sel.size}개)</p>
-        <button onClick={generate} disabled={generating||!sel.size} style={{padding:'7px 14px',background:sel.size>0?tabColor:'#ddd',color:sel.size>0?'white':'#aaa',border:'none',borderRadius:20,fontSize:12,fontWeight:800,cursor:sel.size>0?'pointer':'default',fontFamily:'inherit',transition:'all .2s'}}>{generating?'생성 중':'AI 생성'}</button>
+        <button onClick={generate} disabled={generating||!sel.size||!!editingId} style={{padding:'7px 14px',background:sel.size>0&&!editingId?tabColor:'#ddd',color:sel.size>0&&!editingId?'white':'#aaa',border:'none',borderRadius:20,fontSize:12,fontWeight:800,cursor:sel.size>0&&!editingId?'pointer':'default',fontFamily:'inherit',transition:'all .2s'}}>{generating?'생성 중':'AI 생성'}</button>
       </div>
 
       {generating&&progress&&(<div style={{background:'#e3f2fd',borderRadius:12,padding:'10px 14px',marginBottom:8,fontSize:12,color:'#1565c0',fontWeight:700,lineHeight:1.5,display:'flex',alignItems:'center',gap:8}}><Spin/> {progress}</div>)}
       {errMsg&&(<div style={{background:errMsg.includes('선생님')?'#fff3e0':'#fce4ec',borderRadius:12,padding:'10px 14px',marginBottom:8,fontSize:12,color:errMsg.includes('선생님')?'#e65100':'#c2185b',fontWeight:700,lineHeight:1.5}}>{errMsg}</div>)}
       {recs.length===0&&<div className="card" style={{padding:30,textAlign:'center',color:'#ccc'}}>활동 기록이 없습니다</div>}
-      {recs.map(r=>(<div key={r.id} onClick={()=>toggle(r.id)} className="card" style={{padding:'12px 14px',marginBottom:8,cursor:'pointer',border:sel.has(r.id)?`2px solid ${tabColor}`:'2px solid transparent',opacity:sel.has(r.id)?1:0.65}}>
-        <div style={{display:'flex',justifyContent:'space-between',marginBottom:4}}>
-          <span style={{fontSize:10,background:tabBg,color:tabColor,padding:'2px 7px',borderRadius:8,fontWeight:700}}>{r.subject}</span>
-          <span style={{fontSize:10,color:'#ccc'}}>{r.date}</span>
-        </div>
-        <p style={{fontSize:13,fontWeight:700,color:'#1a1a2e',margin:0}}>{r.unit||'(단원없음)'}</p>
-        {r.learned&&<p style={{fontSize:11,color:'#999',margin:'4px 0 0',lineHeight:1.5}}>{r.learned}</p>}
-      </div>))}
+
+      {recs.map(r=>{
+        const v=view(r),on=sel.has(r.id),isEditing=editingId===r.id,mine=canEdit(r),showOrig=!!openOrig[r.id];
+
+        if(isEditing)return(<div key={r.id} className="card" style={{padding:'12px 14px',marginBottom:8,border:'2px solid #ff9800',background:'white'}}>
+          <p style={{fontSize:11,fontWeight:800,color:'#e65100',margin:'0 0 8px'}}>✎ 정리하는 중 · 학생 원본은 그대로 보존됩니다</p>
+          <p style={{fontSize:10,color:'#999',margin:'0 0 3px',fontWeight:700}}>활동명</p>
+          <input value={draft.unit} onChange={e=>setDraft(d=>({...d,unit:e.target.value}))} style={{...inputSt,marginBottom:8}}/>
+          <p style={{fontSize:10,color:'#999',margin:'0 0 3px',fontWeight:700}}>내용</p>
+          <textarea value={draft.learned} onChange={e=>setDraft(d=>({...d,learned:e.target.value}))} rows={5} style={{...inputSt,lineHeight:1.6,resize:'vertical',marginBottom:8}}/>
+          <div style={{background:'#fafafa',borderRadius:8,padding:'8px 10px',marginBottom:10}}>
+            <p style={{fontSize:10,color:'#999',margin:'0 0 3px',fontWeight:700}}>학생 원본 (참고)</p>
+            <p style={{fontSize:11,color:'#666',margin:'0 0 2px',fontWeight:700}}>{r.unit||'(단원없음)'}</p>
+            <p style={{fontSize:11,color:'#888',margin:0,lineHeight:1.6,whiteSpace:'pre-wrap'}}>{r.learned||''}</p>
+          </div>
+          <div style={{display:'flex',gap:6}}>
+            <button onClick={cancelEdit} disabled={editSaving} style={{flex:1,background:'#f5f5f5',color:'#888',border:'none',borderRadius:9,padding:'9px 0',fontSize:12,fontWeight:700,cursor:'pointer',fontFamily:'inherit'}}>취소</button>
+            {teOf(r)&&<button onClick={()=>resetEdit(r)} disabled={editSaving} style={{flex:1.2,background:'white',color:'#c0392b',border:'1px solid #f5c6c6',borderRadius:9,padding:'9px 0',fontSize:12,fontWeight:700,cursor:'pointer',fontFamily:'inherit'}}>원본으로</button>}
+            <button onClick={()=>saveEdit(r)} disabled={editSaving} style={{flex:2,background:tabColor,color:'white',border:'none',borderRadius:9,padding:'9px 0',fontSize:12,fontWeight:800,cursor:'pointer',fontFamily:'inherit'}}>{editSaving?'저장 중...':'저장'}</button>
+          </div>
+        </div>);
+
+        return(<div key={r.id} className="card" style={{padding:'12px 14px',marginBottom:8,border:on?`2px solid ${tabColor}`:'2px solid transparent',opacity:on?1:0.75}}>
+          <div onClick={()=>toggle(r.id)} style={{cursor:'pointer'}}>
+            <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:5}}>
+              <div style={{display:'flex',alignItems:'center',gap:6,minWidth:0}}>
+                <span style={{width:18,height:18,borderRadius:5,flexShrink:0,background:on?tabColor:'white',border:on?'none':'1.5px solid #ccc',display:'inline-flex',alignItems:'center',justifyContent:'center'}}>{on&&<svg width="12" height="12" fill="none" stroke="white" strokeWidth="3" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7"/></svg>}</span>
+                <span style={{fontSize:13,fontWeight:800,color:'#1a1a2e'}}>{v.unit||'(단원없음)'}</span>
+                {v.edited&&<span style={{fontSize:9,background:'#fff3e0',color:'#e65100',padding:'2px 7px',borderRadius:6,fontWeight:800,flexShrink:0}}>✎ 교사 정리</span>}
+              </div>
+              <span style={{fontSize:10,color:'#ccc',flexShrink:0}}>{r.date}</span>
+            </div>
+            {v.learned&&<p style={{fontSize:12,color:v.edited?'#333':'#777',margin:0,lineHeight:1.65,whiteSpace:'pre-wrap'}}>{v.learned}</p>}
+          </div>
+          {v.edited&&showOrig&&(<div style={{background:'#fafafa',border:'1px dashed #ddd',borderRadius:8,padding:'8px 10px',marginTop:8}}>
+            <p style={{fontSize:10,color:'#999',margin:'0 0 3px',fontWeight:700}}>학생 원본</p>
+            <p style={{fontSize:11,color:'#666',margin:'0 0 2px',fontWeight:700}}>{r.unit||'(단원없음)'}</p>
+            <p style={{fontSize:11,color:'#888',margin:0,lineHeight:1.6,whiteSpace:'pre-wrap'}}>{r.learned||''}</p>
+          </div>)}
+          {(v.edited||mine)&&(<div style={{display:'flex',gap:6,marginTop:9}}>
+            {v.edited&&<button onClick={()=>setOpenOrig(p=>({...p,[r.id]:!p[r.id]}))} style={{fontSize:10,fontWeight:700,color:'#7e57c2',background:'#f3f0f9',border:'none',padding:'5px 11px',borderRadius:7,cursor:'pointer',fontFamily:'inherit'}}>{showOrig?'원본 닫기':'원본 보기'}</button>}
+            {mine&&<button onClick={()=>startEdit(r)} disabled={!!editingId} style={{fontSize:10,fontWeight:700,color:tabColor,background:tabBg,border:'none',padding:'5px 11px',borderRadius:7,cursor:editingId?'default':'pointer',fontFamily:'inherit',opacity:editingId?0.5:1}}>✎ 수정</button>}
+          </div>)}
+        </div>);
+      })}
     </div>
   </div>);
 }
