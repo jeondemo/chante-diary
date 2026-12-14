@@ -438,7 +438,7 @@ const ROLE_COLORS={student:'#9b1c2e',teacher:'#0a6e55',career:'#a05c00',admin:'#
 const ROLE_PHONE_BG={student:'#f7f0f2',teacher:'#f0f7f5',career:'#f7f3ec',admin:'#f4f0f9'};
 const ROLE_LABELS={student:'학생 · Student',teacher:'교사 · Teacher',career:'진로담당 · Career',admin:'관리자 · Admin'};
 
-function adjustToByteRange(text,min=1300,max=1500){const enc=new TextEncoder();if(!text||typeof text!=='string')return text||'';let r=text.trim().replace(/^(이\s*)?학생은\s*/,'').replace(/^해당\s*학생은\s*/,'');if(enc.encode(r).length>=min&&enc.encode(r).length<=max)return r;if(enc.encode(r).length>max){const ends=['함.','임.','음.','됨.','보임.','나타냄.'];let at=0;while(enc.encode(r).length>max&&at<200){at++;if(r.length<10)break;let lp=-1;for(const e of ends){const idx=r.lastIndexOf(e);if(idx>lp&&idx<r.length-e.length)lp=idx;}if(lp>0){const ep=ends.find(e=>r.indexOf(e,lp)===lp);r=r.slice(0,lp+(ep?ep.length:2)).trim();}else{const ld=r.lastIndexOf('.');if(ld>r.length*0.5)r=r.slice(0,ld+1).trim();else r=r.slice(0,-Math.ceil(20/3)).trim();}}}return r;}
+function adjustToByteRange(text,min=1300,max=1500){const enc=new TextEncoder();if(!text||typeof text!=='string')return text||'';let r=text.trim().replace(/^(이\s*)?학생은\s*/,'').replace(/^해당\s*학생은\s*/,'');if(enc.encode(r).length<=max)return r;const parts=r.match(/[^.!?]*[.!?]+(\s+|$)|[^.!?]+$/g)||[r];let out='';for(const p of parts){const next=out+p;if(enc.encode(next.trim()).length>max)break;out=next;}out=out.trim();if(!out){out=r;while(out.length&&enc.encode(out).length>max)out=out.slice(0,-1);}return out;}
 
 const GAS_URL='https://script.google.com/macros/s/AKfycbzqesWKR4hO0Yo4kb0sp4-RdJ3h8d8bmQoUQ4fKDUQfifP7itBSjtj6CTmyReX5rVjl/exec';
 
@@ -4948,7 +4948,7 @@ function SubjectStudentDetail({student,user,records,onBack}){
     if(!sel.size)return;
     setGenerating(true);setResult('');setErrMsg('');setUsedModel('');setSimInfo(null);setProgress('Gemini 2.5 Flash 시도 중...');
     const gradeNo=String(student.id||'').charAt(0);
-    const byteRange=(gradeNo==='1'||gradeNo==='2')?{min:700,max:800}:{min:1300,max:1500};
+    const COMMON_PFX=['공통국어','공통영어','공통수학','한국사','통합사회','통합과학','과학탐구실험'];const subjN=String(student.subject||'').replace(/\s+/g,'');const byteRange=COMMON_PFX.some(p=>subjN.indexOf(p)===0)?{min:700,max:800}:{min:1300,max:1500};
     const text=recs.filter(r=>sel.has(r.id)).map(r=>{const v=view(r);return `[교과]${r.subject} 단원:${v.unit} 배움:${v.learned}`;}).join('\n')+`\n[BYTES:${byteRange.min}-${byteRange.max}]`;
     try{
       const res=await callAIWithRetry(text,msg=>setProgress(msg),{teacherId:user?.studentId||'',teacherName:user?.name||'',category:'교과',studentId:student.id,subject:student.subject});
