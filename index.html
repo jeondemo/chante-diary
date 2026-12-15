@@ -457,7 +457,7 @@ function ByteNotes({text}){const r=AI_RANGES.get(text);if(!r)return null;const b
   });
   const box=(bg,bd,fg)=>({background:bg,border:'1px solid '+bd,color:fg,borderRadius:10,padding:'10px 12px',fontSize:12,lineHeight:1.6,margin:'0 0 10px'});
   return <React.Fragment>
-    {short&&<div style={box('#fff8ec','#f3c98b','#7a4a00')}><b style={{display:'block',marginBottom:2}}>📝 기록에 있는 내용만으로 {fmtN(b)}바이트를 작성했어요</b>사실이 아닌 내용을 덧붙이지 않으려고 짧게 썼어요. 기록에 <u>무엇을</u>, <u>어떻게</u>, <u>그 결과 무엇이 달라졌는지</u>를 더 적고 다시 생성하면 목표 분량에 가깝게 작성돼요.</div>}
+    {short&&<div style={box('#fff8ec','#f3c98b','#7a4a00')}><b style={{display:'block',marginBottom:2}}>📝 기록이 짧아 {fmtN(b)}바이트로 작성했어요</b>활동 이름, 한 일, 배운 점 같은 <u>핵심어를 몇 개 더</u> 넣고 다시 생성하면 목표 분량에 맞게 풍부하게 작성돼요.</div>}
     {info.map((x,i)=><div key={i} style={box('#f1f3f8','#d8dce8','#4a5168')}><b style={{display:'block',marginBottom:2}}>{x.icon} {x.title}</b>{x.body}</div>)}
   </React.Fragment>;}
 
