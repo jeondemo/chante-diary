@@ -482,7 +482,7 @@ function parseSavedAt(v){
   return {ms:dt.getTime(),label:`${mo}/${d}`};
 }
 function useSavedReports(subject,refreshKey){
-  const [map,setMap]=useState({});
+  const [map,setMap]=useState(null);
   useEffect(()=>{
     if(!currentUser||!subject)return;let alive=true;
     callAPI({action:'getMyReports',teacherId:currentUser.studentId}).then(r=>{
@@ -494,7 +494,7 @@ function useSavedReports(subject,refreshKey){
         const k=String(p.studentId);if(!m[k]||m[k].ms<info.ms)m[k]=info;
       });
       setMap(m);
-    }).catch(()=>{});
+    }).catch(()=>{if(alive)setMap({});});
     return()=>{alive=false;};
   },[subject,refreshKey]);
   return map;
@@ -4618,6 +4618,7 @@ function SubjectTeacherHome({user,records,onSelectSubject,onAddSubject,onDeleteS
 function SubjectClassList({assignment,records,onSelect,onBack}){
   const savedMap=useSavedReports(assignment.subject,0);
   const hasNew=(cls)=>{
+    if(!savedMap)return false;
     const by={};
     (records||[]).forEach(r=>{if(r.categoryId!=='subject'||String(r.subject||'')!==assignment.subject||!String(r.studentId).startsWith(cls))return;const k=String(r.studentId);(by[k]=by[k]||[]).push(r);});
     return Object.keys(by).some(k=>{const st=savedState(savedMap[k],by[k]);return !!(st&&st.nw>0);});
@@ -4657,7 +4658,7 @@ function SubjectFlatStudentList({assignment,records,onSelect,onTeacherWrite,onIm
   const getRecs=(sid)=>(records||[]).filter(r=>r.categoryId==='subject'&&String(r.subject||'')===assignment.subject&&String(r.studentId)===String(sid));
   const getCount=(sid)=>getRecs(sid).length;
   const savedMap=useSavedReports(assignment.subject,refreshKey);
-  const stOf=(sid)=>savedState(savedMap[String(sid)],getRecs(sid));
+  const stOf=(sid)=>savedMap?savedState(savedMap[String(sid)],getRecs(sid)):null;
   const all=students||[];
   const byClass={};all.forEach(s=>{byClass[s.classCode]=(byClass[s.classCode]||0)+1;});
   const classCodes=Object.keys(byClass).sort((a,b)=>parseInt(a)-parseInt(b));
@@ -4814,7 +4815,7 @@ function SubjectStudentList({assignment,classCode,records,onSelect,onTeacherWrit
   const getRecs=(sid)=>(records||[]).filter(r=>r.categoryId==='subject'&&String(r.subject||'')===assignment.subject&&String(r.studentId)===String(sid));
   const getCount=(sid)=>getRecs(sid).length;
   const savedMap=useSavedReports(assignment.subject,refreshKey);
-  const stOf=(sid)=>savedState(savedMap[String(sid)],getRecs(sid));
+  const stOf=(sid)=>savedMap?savedState(savedMap[String(sid)],getRecs(sid)):null;
 
   const [deleteMode,setDeleteMode]=useState(false);
   const [delSel,setDelSel]=useState(new Set());
