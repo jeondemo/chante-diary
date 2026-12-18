@@ -4311,7 +4311,7 @@ function StudentList({user,records,onSelect,onTeacherWrite,onBack}){
 function MyReportList({user,onBack}){
   const [allReports,setAllReports]=useState([]),[loading,setLoading]=useState(true);
   const [viewSem,setViewSem]=useState(Number(window.__semester||1));
-  const [closedSubj,setClosedSubj]=useState({}),[closedCls,setClosedCls]=useState({});
+  const [closedSubj,setClosedSubj]=useState({}),[openCls,setOpenCls]=useState({});
   const [openStudent,setOpenStudent]=useState(null);
   const [editId,setEditId]=useState(null),[editContent,setEditContent]=useState(''),[saving,setSaving]=useState(false);
 
@@ -4329,7 +4329,7 @@ function MyReportList({user,onBack}){
   }catch(e){}
   const reports=allReports.filter(p=>mySubjectList.includes(p.subject)&&(!p.semester||String(p.semester)===String(viewSem)));
   const rKey=(r)=>`${r.studentId}|${r.subject}|${r.semester||''}`;
-  const changeSem=(n)=>{setViewSem(n);setClosedSubj({});setClosedCls({});setOpenStudent(null);setEditId(null);};
+  const changeSem=(n)=>{setViewSem(n);setClosedSubj({});setOpenCls({});setOpenStudent(null);setEditId(null);};
 
   const copy=(text)=>{try{navigator.clipboard.writeText(text);}catch(e){}alert('복사되었습니다!');};
   const saveEdit=async(row)=>{if(!editContent.trim())return alert('내용이 비어 있어요.');setSaving(true);try{const r=await callAPI({action:'updateReport',studentId:row.studentId,teacherId:user.studentId,subject:row.subject||'',semester:row.semester||'',content:editContent});if(r.success){setAllReports(prev=>prev.map(p=>rKey(p)===rKey(row)?{...p,content:editContent}:p));setEditId(null);alert('수정 완료!');}else alert(r.message||'수정 실패');}catch(e){alert('수정 실패: 인터넷 연결을 확인해 주세요.');}setSaving(false);};
@@ -4378,10 +4378,10 @@ function MyReportList({user,onBack}){
             {classes.length===0&&<div style={{padding:'20px 16px',textAlign:'center',color:'#bbb',fontSize:12,background:'#fafafa'}}>아직 저장된 생기부가 없습니다</div>}
             {classes.map(cls=>{
               const students=grouped[subj][cls].slice().sort(byStudentNo);
-              const isClsOpen=!closedCls[subj+cls];
+              const isClsOpen=!!openCls[subj+cls];
               const clsLabel=`${cls[0]}학년 ${cls.slice(1)}반`;
               return(<div key={cls}>
-                <div onClick={()=>{setClosedCls(o=>({...o,[subj+cls]:isClsOpen}));}} style={{padding:'11px 16px 11px 28px',display:'flex',alignItems:'center',gap:8,cursor:'pointer',background:isClsOpen?'#fafafa':'white',borderBottom:'1px solid #f5f5f5'}}>
+                <div onClick={()=>{setOpenCls(o=>({...o,[subj+cls]:!isClsOpen}));}} style={{padding:'11px 16px 11px 28px',display:'flex',alignItems:'center',gap:8,cursor:'pointer',background:isClsOpen?'#fafafa':'white',borderBottom:'1px solid #f5f5f5'}}>
                   <span style={{fontSize:13,fontWeight:700,color:'#555',flex:1}}>{clsLabel}</span>
                   <XlsxButton small label="엑셀 반별" color={color} bg={bg} fileBase={`${subj}_${cls[0]}학년${cls.slice(1)}반_${viewSem}학기`} getSheets={()=>[{name:subj,label:'과목',rows:students}]}/>
                   <span style={{fontSize:11,color:'#999'}}>{students.length}명</span>
