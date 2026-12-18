@@ -443,7 +443,12 @@ const AI_RANGES=new Map();
 function rememberRange(text,range){try{if(text&&range)AI_RANGES.set(text,range);}catch(e){}return text;}
 function fmtN(n){return Number(n||0).toLocaleString();}
 function AuthorBadge({teacher}){return teacher?<span style={{fontSize:10,background:'#e8f5e9',color:'#2e7d32',padding:'2px 7px',borderRadius:8,fontWeight:800,flexShrink:0,whiteSpace:'nowrap'}}>👨‍🏫 교사 작성</span>:<span style={{fontSize:10,background:'#e3f2fd',color:'#1565c0',padding:'2px 7px',borderRadius:8,fontWeight:800,flexShrink:0,whiteSpace:'nowrap'}}>👤 학생 작성</span>;}
-function RecCountBadges({recs}){const list=recs||[];const t=list.filter(r=>r.author==='teacher').length,st=list.length-t;if(!list.length)return <span style={{fontSize:10,background:'#f5f5f5',color:'#ccc',padding:'2px 7px',borderRadius:8,fontWeight:700,flexShrink:0}}>0건</span>;return <span style={{display:'inline-flex',gap:3,flexShrink:0}}>{st>0&&<span style={{fontSize:10,background:'#e3f2fd',color:'#1565c0',padding:'2px 6px',borderRadius:8,fontWeight:700,whiteSpace:'nowrap'}}>학생 {st}</span>}{t>0&&<span style={{fontSize:10,background:'#e8f5e9',color:'#2e7d32',padding:'2px 6px',borderRadius:8,fontWeight:700,whiteSpace:'nowrap'}}>교사 {t}</span>}</span>;}
+function RecCountBadges({recs}){const list=recs||[];const t=list.filter(r=>r.author==='teacher').length,st=list.length-t;
+  if(!list.length)return <span style={{fontSize:10,background:'#f5f5f5',color:'#ccc',padding:'2px 6px',borderRadius:7,fontWeight:700,flexShrink:0}}>0건</span>;
+  const pill={fontSize:10,padding:'2px 5px',borderRadius:7,fontWeight:700,whiteSpace:'nowrap',flexShrink:0};
+  if(st>0&&t>0)return <span style={{...pill,background:'#f1f5fb',display:'inline-flex',gap:4}}><span style={{color:'#1565c0'}}>학생 {st}</span><span style={{color:'#2e7d32'}}>교사 {t}</span></span>;
+  return st>0?<span style={{...pill,background:'#e3f2fd',color:'#1565c0'}}>학생 {st}</span>:<span style={{...pill,background:'#e8f5e9',color:'#2e7d32'}}>교사 {t}</span>;
+}
 function useReportSaver(){
   const [saving,setSaving]=useState(false),[notice,setNotice]=useState(null);const last=useRef(null),busy=useRef(false);
   const run=async(payload,meta,overwrite)=>{
@@ -495,24 +500,27 @@ function useSavedReports(subject,refreshKey){
   return map;
 }
 function savedState(info,recs){
-  if(!info)return null;
-  const nw=(recs||[]).filter(r=>{const n=Number(r.id);return n>1e12&&n>info.ms+60000;}).length;
-  return {label:info.label,nw};
+  const list=recs||[];const now=Date.now();
+  const tsOf=(r)=>{const n=Number(r.id);return n>1e12?n:0;};
+  const nw=info
+    ?list.filter(r=>{const t=tsOf(r);return t&&t>info.ms+60000;}).length
+    :list.filter(r=>{const t=tsOf(r);return t&&r.author!=='teacher'&&(now-t)<7*24*60*60*1000;}).length;
+  if(!info&&!nw)return null;
+  return {label:info?info.label:null,nw};
 }
 function SavedChip({st}){
-  if(!st)return null;
-  return st.nw>0
-    ?<span style={{fontSize:10,background:'#fff3e0',color:'#b45309',padding:'2px 6px',borderRadius:8,fontWeight:800,flexShrink:0,whiteSpace:'nowrap'}}>{st.label} 저장·<b style={{fontWeight:900}}>NEW {st.nw}</b></span>
-    :<span style={{fontSize:10,background:'#e8f5e9',color:'#2e7d32',padding:'2px 7px',borderRadius:8,fontWeight:800,flexShrink:0,whiteSpace:'nowrap'}}>✓ {st.label} 저장</span>;
+  if(!st||!st.label)return null;
+  return <span style={{fontSize:10,background:'#e8f5e9',color:'#2e7d32',padding:'2px 5px',borderRadius:7,fontWeight:800,flexShrink:0,whiteSpace:'nowrap'}}>{st.label} 저장</span>;
 }
+function NewDot(){return <span title="새 기록" style={{width:15,height:15,borderRadius:'50%',background:'#e53935',color:'white',fontSize:9,fontWeight:900,display:'inline-flex',alignItems:'center',justifyContent:'center',flexShrink:0,animation:'blinkNew 1.2s ease-in-out infinite'}}>N</span>;}
 function SavedProgress({list,stOf}){
   if(!list||!list.length)return null;
-  const sts=list.map(s=>stOf(s.studentId));const done=sts.filter(Boolean).length,nw=sts.filter(x=>x&&x.nw>0).length;
+  const sts=list.map(s=>stOf(s.studentId));const done=sts.filter(x=>x&&x.label).length,nw=sts.filter(x=>x&&x.nw>0).length;
   const pct=Math.round(done/list.length*100);
   return(<div style={{background:'white',borderRadius:12,padding:'10px 12px',marginBottom:10,border:'1px solid #ece7f6'}}>
     <div style={{display:'flex',justifyContent:'space-between',alignItems:'baseline'}}><span style={{fontSize:12,fontWeight:800,color:'#5c2fa0'}}>생기부 저장 현황</span><span style={{fontSize:12,color:'#888',fontWeight:600}}>저장 <b style={{color:'#2e7d32',fontWeight:900}}>{done}</b> / {list.length}명</span></div>
     <div style={{height:6,background:'#f0edf7',borderRadius:3,marginTop:6,overflow:'hidden'}}><div style={{width:pct+'%',height:'100%',background:'#43a047',transition:'width .3s'}}></div></div>
-    {nw>0&&<p style={{fontSize:11,color:'#b45309',margin:'6px 0 0',fontWeight:700}}>저장 뒤 NEW 기록이 생긴 학생 {nw}명</p>}
+    {nw>0&&<p style={{fontSize:11,color:'#b45309',margin:'6px 0 0',fontWeight:700}}>새 기록(N)이 있는 학생 {nw}명</p>}
   </div>);
 }
 function fmtRecDate(v){const t=String(v||'');if(/^\d{4}-\d{2}-\d{2}T/.test(t)){const d=new Date(t);if(!isNaN(d.getTime()))return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}return t;}
@@ -3827,18 +3835,18 @@ function ClubStudentList({user,records,onSelect,onTeacherWrite,onImportStudents,
         const gLabel=String(a.studentId).slice(0,1);
         const cLabel=String(parseInt(String(a.studentId).slice(1,2)));
         const checked=delSel.has(a.studentId);
-        return(<div key={a.studentId} onClick={()=>deleteMode?toggleDel(a.studentId):onSelect({id:a.studentId,name:a.name,club:a.club})} className="card active-btn" style={{padding:'10px 12px',display:'flex',alignItems:'center',gap:8,marginBottom:6,border:deleteMode&&checked?'1.5px solid #c0392b':'0.5px solid #ffccbc',background:deleteMode&&checked?'#fff8f8':'white',cursor:'pointer'}}>
+        return(<div key={a.studentId} onClick={()=>deleteMode?toggleDel(a.studentId):onSelect({id:a.studentId,name:a.name,club:a.club})} className="card active-btn" style={{padding:'10px 8px 10px 10px',display:'flex',alignItems:'center',gap:4,marginBottom:6,border:deleteMode&&checked?'1.5px solid #c0392b':'0.5px solid #ffccbc',background:deleteMode&&checked?'#fff8f8':'white',cursor:'pointer'}}>
           {deleteMode&&<div style={{width:22,height:22,borderRadius:6,background:checked?'#c0392b':'white',border:checked?'none':'1.5px solid #ddd',flexShrink:0,display:'flex',alignItems:'center',justifyContent:'center'}}>{checked&&<svg width="13" height="13" fill="none" stroke="white" strokeWidth="3" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7"/></svg>}</div>}
           <div style={{width:30,height:30,background:'linear-gradient(135deg,#fbe9e7,#ffccbc)',borderRadius:'50%',display:'flex',alignItems:'center',justifyContent:'center',fontSize:12,fontWeight:900,color:'#e64a19',flexShrink:0}}>{a.name[0]}</div>
           <span style={{fontSize:10,color:'#bbb',fontWeight:700,flexShrink:0}}>{gLabel}학년 {cLabel}반</span>
           <span style={{fontSize:13,fontWeight:800,color:'#1a1a2e'}}>{a.name}</span>
-          {!deleteMode&&<button onClick={(e)=>{e.stopPropagation();onTeacherWrite({id:a.studentId,name:a.name,club:a.club});}} style={{background:'#e64a19',color:'white',border:'none',borderRadius:14,padding:'4px 9px',fontSize:10,fontWeight:700,cursor:'pointer',flexShrink:0,fontFamily:'inherit'}}>+교사입력</button>}
+          {!deleteMode&&<button onClick={(e)=>{e.stopPropagation();onTeacherWrite({id:a.studentId,name:a.name,club:a.club});}} style={{background:'#e64a19',color:'white',border:'none',borderRadius:14,padding:'4px 7px',fontSize:10,fontWeight:700,cursor:'pointer',flexShrink:0,fontFamily:'inherit'}}>+교사입력</button>}
           <span style={{flex:1}}></span>
           {cnt>0
             ?<span style={{fontSize:10,background:'#fbe9e7',color:'#e64a19',padding:'2px 7px',borderRadius:8,fontWeight:700,flexShrink:0}}>{cnt}건</span>
             :<span style={{fontSize:10,background:'#f5f5f5',color:'#ccc',padding:'2px 7px',borderRadius:8,fontWeight:700,flexShrink:0}}>0건</span>
           }
-          {!deleteMode&&<div style={{padding:'4px 2px',flexShrink:0,pointerEvents:'none'}}>
+          {!deleteMode&&<div style={{padding:'4px 0 4px 1px',flexShrink:0,pointerEvents:'none'}}>
             <svg width="11" height="11" fill="none" stroke="#ccc" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M9 5l7 7-7 7"/></svg>
           </div>}
         </div>);
@@ -4608,15 +4616,11 @@ function SubjectTeacherHome({user,records,onSelectSubject,onAddSubject,onDeleteS
 }
 
 function SubjectClassList({assignment,records,onSelect,onBack}){
+  const savedMap=useSavedReports(assignment.subject,0);
   const hasNew=(cls)=>{
-    const now=new Date();
-    return records.some(r=>{
-      if(r.categoryId!=='subject')return false;
-      if(String(r.subject||'')!==assignment.subject)return false;
-      if(!String(r.studentId).startsWith(cls))return false;
-      const d=new Date(r.date);
-      return(now-d)<7*24*60*60*1000;
-    });
+    const by={};
+    (records||[]).forEach(r=>{if(r.categoryId!=='subject'||String(r.subject||'')!==assignment.subject||!String(r.studentId).startsWith(cls))return;const k=String(r.studentId);(by[k]=by[k]||[]).push(r);});
+    return Object.keys(by).some(k=>{const st=savedState(savedMap[k],by[k]);return !!(st&&st.nw>0);});
   };
 
   return(<div style={{background:'#f3f0f9',minHeight:'100%'}}>
@@ -4694,13 +4698,14 @@ function SubjectFlatStudentList({assignment,records,onSelect,onTeacherWrite,onIm
       {!loading&&all.length===0&&<div className="card" style={{padding:30,textAlign:'center',color:'#ccc',fontSize:12}}>등록된 학생이 없습니다. 학생 가지고 오기로 추가하세요.</div>}
       {!loading&&shown.map(s=>{
         const sid=s.studentId,cnt=getCount(sid),checked=delSel.has(sid);
-        return(<div key={sid} onClick={()=>deleteMode?toggleDel(sid):onSelect({id:sid,name:s.name,subject:assignment.subject})} className="card active-btn" style={{padding:'10px 12px',display:'flex',alignItems:'center',gap:8,marginBottom:6,border:deleteMode&&checked?'1.5px solid #c0392b':'1.5px solid #ede8f7',background:deleteMode&&checked?'#fff8f8':'white',cursor:'pointer'}}>
+        return(<div key={sid} onClick={()=>deleteMode?toggleDel(sid):onSelect({id:sid,name:s.name,subject:assignment.subject})} className="card active-btn" style={{padding:'10px 8px 10px 10px',display:'flex',alignItems:'center',gap:4,marginBottom:6,border:deleteMode&&checked?'1.5px solid #c0392b':'1.5px solid #ede8f7',background:deleteMode&&checked?'#fff8f8':'white',cursor:'pointer'}}>
           {deleteMode&&<div style={{width:22,height:22,borderRadius:6,background:checked?'#c0392b':'white',border:checked?'none':'1.5px solid #ddd',flexShrink:0,display:'flex',alignItems:'center',justifyContent:'center'}}>{checked&&<svg width="13" height="13" fill="none" stroke="white" strokeWidth="3" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7"/></svg>}</div>}
-          <div style={{width:28,flexShrink:0,textAlign:'center',borderRight:'2px solid #b9a8dc',paddingRight:8,marginRight:3,lineHeight:1.15}}><div style={{fontSize:10,fontWeight:700,color:'#9e8fc0'}}>{String(parseInt(s.classCode.slice(1)))}반</div><div style={{fontSize:14,fontWeight:800,color:c}}>{String(parseInt(sid.slice(2)))}</div></div>
+          <div style={{width:22,flexShrink:0,textAlign:'center',borderRight:'2px solid #b9a8dc',paddingRight:5,marginRight:3,lineHeight:1.15}}><div style={{fontSize:10,fontWeight:700,color:'#9e8fc0'}}>{String(parseInt(s.classCode.slice(1)))}반</div><div style={{fontSize:14,fontWeight:800,color:c}}>{String(parseInt(sid.slice(2)))}</div></div>
           <span style={{fontSize:14,fontWeight:800,color:'#1a1a2e',whiteSpace:'nowrap',flexShrink:0}}>{s.name}</span>
-          {!deleteMode&&<button onClick={(e)=>{e.stopPropagation();onTeacherWrite({id:sid,name:s.name,subject:assignment.subject});}} style={{background:c,color:'white',border:'none',borderRadius:14,padding:'4px 9px',fontSize:10,fontWeight:700,cursor:'pointer',flexShrink:0,fontFamily:'inherit'}}>+교사입력</button>}
+          {!deleteMode&&<button onClick={(e)=>{e.stopPropagation();onTeacherWrite({id:sid,name:s.name,subject:assignment.subject});}} style={{background:c,color:'white',border:'none',borderRadius:14,padding:'4px 7px',fontSize:10,fontWeight:700,cursor:'pointer',flexShrink:0,fontFamily:'inherit'}}>+교사입력</button>}
+          {(()=>{const st=stOf(sid);return st&&st.nw>0?<NewDot/>:null;})()}
           <span style={{flex:1}}></span>
-          <div style={{display:'flex',flexWrap:'wrap',justifyContent:'flex-end',alignItems:'center',gap:3,minWidth:0}}><SavedChip st={stOf(sid)}/><RecCountBadges recs={getRecs(sid)}/></div>
+          <div style={{display:'flex',flexWrap:'nowrap',justifyContent:'flex-end',alignItems:'center',gap:3,flexShrink:0}}><SavedChip st={stOf(sid)}/><RecCountBadges recs={getRecs(sid)}/></div>
           {!deleteMode&&<svg width="11" height="11" fill="none" stroke="#ccc" viewBox="0 0 24 24" style={{flexShrink:0}}><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M9 5l7 7-7 7"/></svg>}
         </div>);
       })}
@@ -4896,14 +4901,15 @@ function SubjectStudentList({assignment,classCode,records,onSelect,onTeacherWrit
         const sid=s.studentId;
         const cnt=getCount(sid);
         const checked=delSel.has(sid);
-        return(<div key={sid} onClick={()=>deleteMode?toggleDel(sid):onSelect({id:sid,name:s.name,subject:assignment.subject})} className="card active-btn" style={{padding:'10px 12px',display:'flex',alignItems:'center',gap:8,marginBottom:6,border:deleteMode&&checked?'1.5px solid #c0392b':'1.5px solid #ede8f7',background:deleteMode&&checked?'#fff8f8':'white',cursor:'pointer'}}>
+        return(<div key={sid} onClick={()=>deleteMode?toggleDel(sid):onSelect({id:sid,name:s.name,subject:assignment.subject})} className="card active-btn" style={{padding:'10px 8px 10px 10px',display:'flex',alignItems:'center',gap:4,marginBottom:6,border:deleteMode&&checked?'1.5px solid #c0392b':'1.5px solid #ede8f7',background:deleteMode&&checked?'#fff8f8':'white',cursor:'pointer'}}>
           {deleteMode&&<div style={{width:22,height:22,borderRadius:6,background:checked?'#c0392b':'white',border:checked?'none':'1.5px solid #ddd',flexShrink:0,display:'flex',alignItems:'center',justifyContent:'center'}}>{checked&&<svg width="13" height="13" fill="none" stroke="white" strokeWidth="3" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7"/></svg>}</div>}
-          <div style={{width:28,flexShrink:0,textAlign:'center',borderRight:'2px solid #b9a8dc',paddingRight:8,marginRight:3,lineHeight:1.15}}><span style={{fontSize:14,fontWeight:800,color:'#5c2fa0'}}>{String(parseInt(sid.slice(2)))}</span></div>
+          <div style={{width:22,flexShrink:0,textAlign:'center',borderRight:'2px solid #b9a8dc',paddingRight:5,marginRight:3,lineHeight:1.15}}><span style={{fontSize:14,fontWeight:800,color:'#5c2fa0'}}>{String(parseInt(sid.slice(2)))}</span></div>
           <span style={{fontSize:14,fontWeight:800,color:'#1a1a2e',whiteSpace:'nowrap',flexShrink:0}}>{s.name}</span>
-          {!deleteMode&&<button onClick={(e)=>{e.stopPropagation();onTeacherWrite({id:sid,name:s.name,subject:assignment.subject});}} style={{background:'#5c2fa0',color:'white',border:'none',borderRadius:14,padding:'4px 9px',fontSize:10,fontWeight:700,cursor:'pointer',flexShrink:0,fontFamily:'inherit'}}>+교사입력</button>}
+          {!deleteMode&&<button onClick={(e)=>{e.stopPropagation();onTeacherWrite({id:sid,name:s.name,subject:assignment.subject});}} style={{background:'#5c2fa0',color:'white',border:'none',borderRadius:14,padding:'4px 7px',fontSize:10,fontWeight:700,cursor:'pointer',flexShrink:0,fontFamily:'inherit'}}>+교사입력</button>}
+          {(()=>{const st=stOf(sid);return st&&st.nw>0?<NewDot/>:null;})()}
           <span style={{flex:1}}></span>
-          <div style={{display:'flex',flexWrap:'wrap',justifyContent:'flex-end',alignItems:'center',gap:3,minWidth:0}}><SavedChip st={stOf(sid)}/><RecCountBadges recs={getRecs(sid)}/></div>
-          {!deleteMode&&<div style={{padding:'4px 2px',flexShrink:0,pointerEvents:'none'}}>
+          <div style={{display:'flex',flexWrap:'nowrap',justifyContent:'flex-end',alignItems:'center',gap:3,flexShrink:0}}><SavedChip st={stOf(sid)}/><RecCountBadges recs={getRecs(sid)}/></div>
+          {!deleteMode&&<div style={{padding:'4px 0 4px 1px',flexShrink:0,pointerEvents:'none'}}>
             <svg width="11" height="11" fill="none" stroke="#ccc" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M9 5l7 7-7 7"/></svg>
           </div>}
         </div>);
