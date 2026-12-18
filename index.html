@@ -4635,7 +4635,7 @@ function SubjectFlatStudentList({assignment,records,onSelect,onTeacherWrite,onIm
           <span style={{fontSize:13,fontWeight:800,color:'#1a1a2e',whiteSpace:'nowrap',flexShrink:0}}>{s.name}</span>
           {!deleteMode&&<button onClick={(e)=>{e.stopPropagation();onTeacherWrite({id:sid,name:s.name,subject:assignment.subject});}} style={{background:c,color:'white',border:'none',borderRadius:14,padding:'4px 9px',fontSize:10,fontWeight:700,cursor:'pointer',flexShrink:0,fontFamily:'inherit'}}>+교사입력</button>}
           <span style={{flex:1}}></span>
-          <div style={{display:'flex',flexDirection:'column',alignItems:'flex-end',gap:3,flexShrink:0}}><SavedChip st={stOf(sid)}/><RecCountBadges recs={getRecs(sid)}/></div>
+          <div style={{display:'flex',flexWrap:'wrap',justifyContent:'flex-end',alignItems:'center',gap:3,minWidth:0}}><SavedChip st={stOf(sid)}/><RecCountBadges recs={getRecs(sid)}/></div>
           {!deleteMode&&<svg width="11" height="11" fill="none" stroke="#ccc" viewBox="0 0 24 24" style={{flexShrink:0}}><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M9 5l7 7-7 7"/></svg>}
         </div>);
       })}
@@ -4768,7 +4768,7 @@ function SubjectStudentList({assignment,classCode,records,onSelect,onTeacherWrit
           <span style={{fontSize:13,fontWeight:800,color:'#1a1a2e',whiteSpace:'nowrap',flexShrink:0}}>{s.name}</span>
           {!deleteMode&&<button onClick={(e)=>{e.stopPropagation();onTeacherWrite({id:sid,name:s.name,subject:assignment.subject});}} style={{background:'#5c2fa0',color:'white',border:'none',borderRadius:14,padding:'4px 9px',fontSize:10,fontWeight:700,cursor:'pointer',flexShrink:0,fontFamily:'inherit'}}>+교사입력</button>}
           <span style={{flex:1}}></span>
-          <div style={{display:'flex',flexDirection:'column',alignItems:'flex-end',gap:3,flexShrink:0}}><SavedChip st={stOf(sid)}/><RecCountBadges recs={getRecs(sid)}/></div>
+          <div style={{display:'flex',flexWrap:'wrap',justifyContent:'flex-end',alignItems:'center',gap:3,minWidth:0}}><SavedChip st={stOf(sid)}/><RecCountBadges recs={getRecs(sid)}/></div>
           {!deleteMode&&<div style={{padding:'4px 2px',flexShrink:0,pointerEvents:'none'}}>
             <svg width="11" height="11" fill="none" stroke="#ccc" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M9 5l7 7-7 7"/></svg>
           </div>}
