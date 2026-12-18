@@ -468,6 +468,7 @@ function SaveNotice({saver,content}){
 }
 function parseSavedAt(v){
   const t=String(v||'');let y,mo,d,h=0,mi=0;
+  if(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(t)){const dt=new Date(t);if(!isNaN(dt.getTime()))return {ms:dt.getTime(),label:`${dt.getMonth()+1}/${dt.getDate()}`};}
   let m=t.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
   if(m){mo=+m[1];d=+m[2];y=+m[3];}else{m=t.match(/(\d{4})\D+(\d{1,2})\D+(\d{1,2})/);if(!m)return null;y=+m[1];mo=+m[2];d=+m[3];}
   const tm=t.match(/(\d{1,2}):(\d{2})/);
@@ -4884,7 +4885,7 @@ function SubjectStudentList({assignment,classCode,records,onSelect,onTeacherWrit
       </div>)}
 
       {!loading&&!deleteMode&&<SavedProgress list={students||[]} stOf={stOf}/>}
-      {!loading&&!deleteMode&&!batchOpen&&(students||[]).length>0&&<button onClick={()=>setBatchOpen(true)} style={{width:'100%',border:'1.5px dashed #9575cd',background:'#f3effb',borderRadius:12,padding:'11px 0',marginBottom:10,color:'#4527a0',fontSize:13,fontWeight:800,cursor:'pointer',fontFamily:'inherit',display:'flex',alignItems:'center',justifyContent:'center',gap:6}}>👥 {String(classCode)[0]}학년 {parseInt(String(classCode).slice(1))}반 일괄 교사 입력</button>}
+      {!loading&&!deleteMode&&!batchOpen&&(students||[]).length>0&&<button onClick={()=>setBatchOpen(true)} style={{width:'100%',border:'none',borderLeft:'5px solid #5c2fa0',background:'#e4dbf7',borderRadius:'0 12px 12px 0',padding:'12px 14px',marginBottom:10,color:'#3c1f8b',fontSize:13,fontWeight:800,cursor:'pointer',fontFamily:'inherit',display:'flex',alignItems:'center',gap:10,textAlign:'left'}}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{flexShrink:0}}><circle cx="9" cy="7" r="4"/><path d="M3 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/><path d="M21 21v-2a4 4 0 0 0-3-3.85"/></svg><span style={{flex:1,minWidth:0,display:'flex',alignItems:'baseline',gap:6,whiteSpace:'nowrap'}}><span style={{flexShrink:0}}>{String(classCode)[0]}학년 {parseInt(String(classCode).slice(1))}반 일괄 교사 입력</span><span style={{fontSize:11,fontWeight:600,color:'#6a4cb0',overflow:'hidden',textOverflow:'ellipsis'}}>같은활동 한번에 입력</span></span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" style={{flexShrink:0}}><path d="M9 6l6 6-6 6"/></svg></button>}
       {batchOpen&&<BatchTeacherForm assignment={assignment} classCode={classCode} students={students} onClose={()=>setBatchOpen(false)} onSaved={()=>onBatchSaved&&onBatchSaved()}/>}
       {loading&&<LoadingSpin/>}
       {!loading&&(students||[]).length===0&&<div style={{background:'white',borderRadius:14,padding:24,textAlign:'center',color:'#ccc',fontSize:12,lineHeight:1.7}}>
