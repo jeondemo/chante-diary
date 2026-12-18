@@ -4726,7 +4726,75 @@ function ElectiveStudentPicker({assignment,onDone,onBack,onClassAdded}){
     {cls&&<SubjectStudentPicker key={cls} assignment={assignment} classCode={cls} onDone={()=>{if(onClassAdded)onClassAdded(cls);onDone();}} onBack={onBack}/>}
   </div>);
 }
-function SubjectStudentList({assignment,classCode,records,onSelect,onTeacherWrite,onImportStudents,onBack,refreshKey}){
+function BatchTeacherForm({assignment,classCode,students,onClose,onSaved}){
+  const list=(students||[]).slice().sort(byStudentNo);
+  const clsLabel=`${String(classCode)[0]}학년 ${parseInt(String(classCode).slice(1))}반`;
+  const [date,setDate]=useState(localToday()),[unit,setUnit]=useState(''),[content,setContent]=useState('');
+  const [sel,setSel]=useState(()=>new Set(list.map(s=>String(s.studentId))));
+  const [saving,setSaving]=useState(false);
+  const [pdfBusy,setPdfBusy]=useState(false),[pdfNote,setPdfNote]=useState(null);
+  const pdfRef=useRef(null);
+  const n=list.filter(s=>sel.has(String(s.studentId))).length,all=list.length>0&&n===list.length,part=n>0&&!all;
+  const toggle=(id)=>{const k=String(id),x=new Set(sel);x.has(k)?x.delete(k):x.add(k);setSel(x);};
+  const toggleAll=()=>setSel(all?new Set():new Set(list.map(s=>String(s.studentId))));
+  const pickPdf=()=>{if(pdfBusy)return;setPdfNote(null);if(pdfRef.current){pdfRef.current.value='';pdfRef.current.click();}};
+  const onPdf=async(e)=>{
+    const f=e.target.files&&e.target.files[0];if(!f)return;
+    if(!(f.type==='application/pdf'||/\.pdf$/i.test(f.name||''))){setPdfNote({ok:false,msg:'PDF 파일만 올릴 수 있어요.'});return;}
+    if(f.size>20*1024*1024){setPdfNote({ok:false,msg:`PDF가 ${(f.size/1048576).toFixed(1)}MB예요. 20MB 이하로 줄여 주세요.`});return;}
+    setPdfBusy(true);
+    try{
+      const b64=await new Promise((res,rej)=>{const rd=new FileReader();rd.onload=()=>res(String(rd.result||'').split(',').pop());rd.onerror=()=>rej(new Error('read'));rd.readAsDataURL(f);});
+      const r=await callAPI({action:'pdfToKeywords',pdfBase64:b64,subject:assignment.subject||''});
+      if(r&&r.success){if(r.unit)setUnit(u=>u.trim()?u:r.unit);setContent(prev=>prev.trim()?prev.trim()+'\n'+r.content:r.content);setPdfNote({ok:true,msg:`${f.name}에서 채웠어요 · 맞는지 확인해 주세요`});}
+      else setPdfNote({ok:false,msg:(r&&r.message)||'PDF를 읽지 못했어요.'});
+    }catch(err){setPdfNote({ok:false,msg:'PDF를 보내지 못했어요. 인터넷 연결을 확인해 주세요.'});}
+    setPdfBusy(false);
+  };
+  const submit=async()=>{
+    if(!unit.trim()||!content.trim())return alert('단원/주제와 공통 내용을 모두 입력해 주세요.');
+    if(!n)return alert('저장할 학생을 한 명 이상 선택해 주세요.');
+    if(!confirm(`${clsLabel} ${n}명에게 같은 내용을 교사 작성 기록으로 저장할까요?`))return;
+    setSaving(true);
+    try{
+      const sem=window.__semester||1;
+      const records=list.filter(s=>sel.has(String(s.studentId))).map(s=>({categoryId:'subject',date,subject:assignment.subject,unit:unit.trim(),inquiry:'',learned:content.trim(),reflection:'',author:'teacher',studentId:s.studentId,name:s.name,semester:sem}));
+      const r=await callAPI({action:'saveRecordsBatch',records});
+      if(r&&r.success){alert(`${r.count}명에게 저장했어요.`);onSaved&&onSaved(r.count);onClose();}
+      else alert((r&&r.message)||'저장하지 못했어요. 다시 눌러 주세요.');
+    }catch(e){alert('저장하지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.');}
+    setSaving(false);
+  };
+  const lab={fontSize:10,color:'#5c2fa0',fontWeight:700,margin:'0 0 5px'};
+  const box={width:'100%',boxSizing:'border-box',border:'1.5px solid #e0d7f3',borderRadius:10,padding:'9px 11px',fontSize:13,fontFamily:'inherit',outline:'none',background:'white'};
+  const Check=({on,half})=>(<span style={{width:18,height:18,borderRadius:5,flexShrink:0,background:on||half?'#5c2fa0':'white',border:on||half?'none':'1.5px solid #bbb',display:'inline-flex',alignItems:'center',justifyContent:'center'}}>{on&&<svg width="12" height="12" fill="none" stroke="white" strokeWidth="3" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7"/></svg>}{half&&<svg width="11" height="11" fill="none" stroke="white" strokeWidth="3.2" viewBox="0 0 24 24"><path strokeLinecap="round" d="M6 12h12"/></svg>}</span>);
+  return(<div style={{background:'white',borderRadius:14,padding:14,border:'1.5px solid #d1c4e9',marginBottom:10}}>
+    <p style={{fontSize:14,fontWeight:900,color:'#4527a0',margin:'0 0 2px'}}>{clsLabel} 일괄 교사 입력</p>
+    <p style={{fontSize:11,color:'#9e8fc0',fontWeight:700,margin:'0 0 12px'}}>{assignment.subject}</p>
+    <p style={lab}>날짜</p>
+    <input type="date" value={date} onChange={e=>setDate(e.target.value)} style={{...box,marginBottom:10}}/>
+    <p style={lab}>단원 / 주제</p>
+    <input type="text" value={unit} onChange={e=>setUnit(e.target.value)} placeholder="예) 진로 포트폴리오 발표" style={{...box,marginBottom:10}}/>
+    <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',margin:'0 0 5px'}}>
+      <p style={{...lab,margin:0}}>공통 내용</p>
+      <button type="button" onClick={pickPdf} disabled={pdfBusy} style={{background:'#ede7f6',color:'#5c2fa0',border:'1px solid #d1c4e9',borderRadius:8,padding:'3px 9px',fontSize:11,fontWeight:700,cursor:'pointer',fontFamily:'inherit',opacity:pdfBusy?0.7:1}}>{pdfBusy?'⏳ PDF 읽는 중…':'📄 PDF로 채우기'}</button>
+      <input ref={pdfRef} type="file" accept="application/pdf,.pdf" onChange={onPdf} style={{display:'none'}}/>
+    </div>
+    <textarea value={content} onChange={e=>setContent(e.target.value)} rows={4} placeholder="반 전체가 함께 한 활동을 핵심어 위주로 적어 주세요" style={{...box,lineHeight:1.6,resize:'vertical'}}/>
+    {pdfNote&&<p style={{fontSize:11,fontWeight:600,color:pdfNote.ok?'#2e7d32':'#c62828',margin:'4px 2px 0'}}>{pdfNote.ok?'✅ ':'⚠️ '}{pdfNote.msg}</p>}
+    <div onClick={toggleAll} style={{display:'flex',alignItems:'center',gap:7,margin:'12px 0 4px',cursor:'pointer',userSelect:'none'}}><Check on={all} half={part}/><span style={{fontSize:13,fontWeight:800,color:'#1a1a2e'}}>학생 전체 선택</span><span style={{fontSize:12,fontWeight:700,color:'#888'}}>({n}/{list.length}명)</span></div>
+    <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',columnGap:10,borderTop:'1px solid #f0ecf8',paddingTop:4,maxHeight:260,overflowY:'auto'}}>
+      {list.map(s=>{const on=sel.has(String(s.studentId));return(<div key={s.studentId} onClick={()=>toggle(s.studentId)} style={{display:'flex',alignItems:'center',gap:6,padding:'6px 0',cursor:'pointer',userSelect:'none',minWidth:0}}><Check on={on}/><span style={{fontSize:12,fontWeight:800,color:'#5c2fa0',width:18,textAlign:'right',flexShrink:0}}>{parseInt(String(s.studentId).slice(2))}</span><span style={{fontSize:13,fontWeight:700,color:on?'#1a1a2e':'#bbb',whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>{s.name}</span></div>);})}
+    </div>
+    <p style={{fontSize:11,color:'#8a5300',background:'#fff3e0',borderRadius:8,padding:'8px 10px',margin:'10px 0',lineHeight:1.5,fontWeight:600}}>같은 내용이 여러 학생에게 들어가요. 학생마다 개인 기록이 함께 있어야 세특이 서로 달라져요.</p>
+    <div style={{display:'flex',gap:8}}>
+      <button type="button" onClick={onClose} disabled={saving} style={{flex:1,background:'white',color:'#777',border:'1.5px solid #ddd',borderRadius:10,padding:'10px 0',fontSize:13,fontWeight:700,cursor:'pointer',fontFamily:'inherit'}}>취소</button>
+      <button type="button" onClick={submit} disabled={saving||pdfBusy} style={{flex:2,background:n?'linear-gradient(135deg,#5c2fa0,#7c3aed)':'#ddd',color:'white',border:'none',borderRadius:10,padding:'10px 0',fontSize:13,fontWeight:800,cursor:'pointer',fontFamily:'inherit'}}>{saving?<Spin/>:`${n}명에게 저장`}</button>
+    </div>
+  </div>);
+}
+function SubjectStudentList({assignment,classCode,records,onSelect,onTeacherWrite,onImportStudents,onBack,refreshKey,onBatchSaved}){
+  const [batchOpen,setBatchOpen]=useState(false);
   const [students,setStudents]=useState(null),[loading,setLoading]=useState(true);
   
   useEffect(()=>{
@@ -4816,12 +4884,14 @@ function SubjectStudentList({assignment,classCode,records,onSelect,onTeacherWrit
       </div>)}
 
       {!loading&&!deleteMode&&<SavedProgress list={students||[]} stOf={stOf}/>}
+      {!loading&&!deleteMode&&!batchOpen&&(students||[]).length>0&&<button onClick={()=>setBatchOpen(true)} style={{width:'100%',border:'1.5px dashed #9575cd',background:'#f3effb',borderRadius:12,padding:'11px 0',marginBottom:10,color:'#4527a0',fontSize:13,fontWeight:800,cursor:'pointer',fontFamily:'inherit',display:'flex',alignItems:'center',justifyContent:'center',gap:6}}>👥 {String(classCode)[0]}학년 {parseInt(String(classCode).slice(1))}반 일괄 교사 입력</button>}
+      {batchOpen&&<BatchTeacherForm assignment={assignment} classCode={classCode} students={students} onClose={()=>setBatchOpen(false)} onSaved={()=>onBatchSaved&&onBatchSaved()}/>}
       {loading&&<LoadingSpin/>}
       {!loading&&(students||[]).length===0&&<div style={{background:'white',borderRadius:14,padding:24,textAlign:'center',color:'#ccc',fontSize:12,lineHeight:1.7}}>
         아직 등록된 학생이 없습니다.<br/>
         <span style={{fontSize:11,color:'#aaa'}}>위의 "학생 가지고 오기"를 이용하세요.</span>
       </div>}
-      {!loading&&(students||[]).map(s=>{
+      {!loading&&!batchOpen&&(students||[]).map(s=>{
         const sid=s.studentId;
         const cnt=getCount(sid);
         const checked=delSel.has(sid);
@@ -5617,7 +5687,7 @@ const phoneBg=ROLE_PHONE_BG[user.role]||'#f7f0f2';
       {isTeacher&&view==='subjectHome'&&!selAssignment&&<SubjectTeacherHome user={user} records={subjectRecords||[]} onSelectSubject={a=>{setSelAssignment(a);if(a.type==='선택'){setSelClass('ALL');setView('students2');}else setView('classes');}} onAddSubject={()=>setView('addSubject')} onDeleteSubject={async(a)=>{if(!confirm(`"${a.subject}" 과목을 삭제할까요?`))return;let ex=[];try{ex=user.assignments?JSON.parse(user.assignments):[];}catch(e){}const mg=ex.filter(e=>!(e.subject===a.subject&&Number(e.semester||1)===Number(a.semester||1)));const ms=JSON.stringify(mg);const res=await callAPI({action:'updateTeacherAssignments',teacherId:user.studentId,assignments:ms});if(res.success){const u2={...user,assignments:ms};setUser(u2);saveSession({role:u2.role,user:u2});fetchRecords(u2);}}} onBack={()=>setView('home')}/>}
       {isTeacher&&view==='classes'&&selAssignment&&!selClass&&<SubjectClassList assignment={selAssignment} records={subjectRecords||records} onSelect={cls=>{setSelClass(cls);setView('students2');}} onBack={()=>{setSelAssignment(null);setView('subjectHome');}}/>}
       {isTeacher&&view==='students2'&&selClass==='ALL'&&!selStudent&&!teacherWriteStudent&&<SubjectFlatStudentList assignment={selAssignment} records={subjectRecords||records} refreshKey={aiRefreshKey} onSelect={s=>{setSelStudent(s);setView('detail');}} onTeacherWrite={s=>{setTeacherWriteStudent(s);setTeacherWriteEditing(null);setView('teacherSubjectWrite');}} onImportStudents={()=>setView('subjectPicker')} onBack={()=>{setSelClass(null);setSelAssignment(null);setView('subjectHome');}}/>}
-      {isTeacher&&view==='students2'&&selClass&&selClass!=='ALL'&&!selStudent&&!teacherWriteStudent&&<SubjectStudentList assignment={selAssignment} classCode={selClass} records={subjectRecords||records} refreshKey={aiRefreshKey} onSelect={s=>{setSelStudent(s);setView('detail');}} onTeacherWrite={s=>{setTeacherWriteStudent(s);setTeacherWriteEditing(null);setView('teacherSubjectWrite');}} onImportStudents={()=>setView('subjectPicker')} onBack={()=>{setSelClass(null);setView('classes');}}/>}
+      {isTeacher&&view==='students2'&&selClass&&selClass!=='ALL'&&!selStudent&&!teacherWriteStudent&&<SubjectStudentList assignment={selAssignment} classCode={selClass} records={subjectRecords||records} refreshKey={aiRefreshKey} onSelect={s=>{setSelStudent(s);setView('detail');}} onTeacherWrite={s=>{setTeacherWriteStudent(s);setTeacherWriteEditing(null);setView('teacherSubjectWrite');}} onImportStudents={()=>setView('subjectPicker')} onBatchSaved={()=>{let sc=[];if(user.assignments){try{sc=JSON.parse(user.assignments).flatMap(a=>a.classes);}catch(e){}}callAPI({action:'getAllRecords',role:'subject',grade:'',classNum:'',homeroomClass:'',subjectClasses:sc,studentId:user.studentId}).then(res=>{if(res.success)setSubjectRecords(res.records||[]);});setAiRefreshKey(k=>k+1);}} onBack={()=>{setSelClass(null);setView('classes');}}/>}
         {isTeacher&&view==='subjectPicker'&&selAssignment&&selClass==='ALL'&&<ElectiveStudentPicker assignment={selAssignment} onBack={()=>setView('students2')} onDone={()=>{setAiRefreshKey(k=>k+1);setView('students2');}} onClassAdded={(cls)=>{try{let arr=[];try{arr=user.assignments?JSON.parse(user.assignments):[];}catch(e){}const sem=window.__semester||1;let hit=false;arr.forEach(x=>{if(x.subject===selAssignment.subject&&Number(x.semester||1)===sem){hit=true;x.classes=x.classes||[];if(!x.classes.map(String).includes(cls)){x.classes.push(cls);x.classes.sort();}}});if(!hit)arr.push({subject:selAssignment.subject,classes:[cls],semester:sem});const ms=JSON.stringify(arr);const u2={...user,assignments:ms};setUser(u2);saveSession({role:u2.role,user:u2});const cur=arr.find(x=>x.subject===selAssignment.subject&&Number(x.semester||1)===sem);setSelAssignment({...selAssignment,classes:cur?cur.classes:selAssignment.classes});fetchRecords(u2);}catch(e){}}}/>}
       {isTeacher&&view==='subjectPicker'&&selAssignment&&selClass&&selClass!=='ALL'&&<SubjectStudentPicker assignment={selAssignment} classCode={selClass} onBack={()=>setView('students2')} onDone={()=>{setAiRefreshKey(k=>k+1);setView('students2');}}/>}
 {isTeacher&&view==='teacherSubjectWrite'&&teacherWriteStudent&&<TeacherSubjectWriteForm student={teacherWriteStudent} editing={teacherWriteEditing} onSave={async(data)=>{try{const payload={...data,studentId:teacherWriteStudent.id,name:teacherWriteStudent.name,semester:semester};const action=teacherWriteEditing?'updateRecord':'saveRecord';const r=await callAPI({action,record:payload});if(r.success){let sc=[];if(user.assignments){try{sc=JSON.parse(user.assignments).flatMap(a=>a.classes);}catch(e){}}callAPI({action:'getAllRecords',role:'subject',grade:'',classNum:'',homeroomClass:'',subjectClasses:sc,studentId:user.studentId}).then(res=>{if(res.success)setSubjectRecords(res.records||[]);});setAiRefreshKey(k=>k+1);setTeacherWriteStudent(null);setTeacherWriteEditing(null);setView(selStudent?'detail':'students2');}else alert(r.message);}catch(e){alert('저장 실패');}}} onCancel={()=>{setTeacherWriteStudent(null);setTeacherWriteEditing(null);setView(selStudent?'detail':'students2');}}/>}
